@@ -200,6 +200,23 @@ describe('fetchWithTimeout redirects and failures', () => {
     await assert.rejects(fetchWithTimeout(START), /invalid Location header/);
   });
 
+  it('follows a redirect whose body cannot be discarded', async () => {
+    const brokenBody = new ReadableStream({
+      cancel() {
+        throw new Error('connection reset');
+      },
+    });
+    const responses = [
+      new Response(brokenBody, { status: 302, headers: { location: '/next' } }),
+      new Response('arrived'),
+    ];
+    globalThis.fetch = async () => responses.shift();
+
+    const response = await fetchWithTimeout(START);
+
+    assert.equal(await response.text(), 'arrived');
+  });
+
   it('times out a hanging server', async () => {
     routes['/wol.jw.org/start'] = hang;
 

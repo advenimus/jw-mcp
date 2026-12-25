@@ -92,7 +92,8 @@ export async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TI
       return response;
     }
 
-    await response.body?.cancel();
+    // The body is unused, so failing to discard it must not mask the redirect.
+    await response.body?.cancel().catch(() => {});
     if (redirects >= MAX_REDIRECTS) {
       throw new Error(`Too many redirects from ${target.hostname}`);
     }
