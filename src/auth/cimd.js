@@ -350,9 +350,10 @@ async function readJsonDocument(response, maxBytes) {
   return JSON.parse(buffer.toString('utf8'));
 }
 
-async function closeDispatcher(dispatcher) {
-  if (dispatcher && typeof dispatcher.close === 'function') {
-    await dispatcher.close();
+// close() waits for unread bodies, so a remote server could hold it open forever.
+async function destroyDispatcher(dispatcher) {
+  if (dispatcher && typeof dispatcher.destroy === 'function') {
+    await dispatcher.destroy();
   }
 }
 
@@ -386,17 +387,17 @@ async function fetchWithRedirects(urlString, options, redirectsLeft) {
       if (!location) {
         throw new Error('CIMD redirect missing location');
       }
-      return fetchWithRedirects(new URL(location, url).href, options, redirectsLeft - 1);
+      return await fetchWithRedirects(new URL(location, url).href, options, redirectsLeft - 1);
     }
 
     if (!response.ok) {
       throw new Error(`CIMD fetch failed: ${response.status}`);
     }
 
-    return readJsonDocument(response, maxBytes);
+    return await readJsonDocument(response, maxBytes);
   } finally {
     clearTimeout(timer);
-    await closeDispatcher(dispatcher);
+    await destroyDispatcher(dispatcher);
   }
 }
 

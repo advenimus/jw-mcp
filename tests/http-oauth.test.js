@@ -1,7 +1,8 @@
 import { createServer } from 'node:net';
 import http from 'node:http';
-import { describe, it, before, after } from 'node:test';
+import { describe, it, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { McpOAuthProvider } from '../src/auth.js';
 import { createHttpApp } from '../src/http-server.js';
 import { DEFAULT_CONTENT_SECURITY_POLICY as CSP } from '../src/auth/csp.js';
 import { completeOAuthHandshake, mcpRpc } from './handshake.js';
@@ -180,6 +181,23 @@ describe('HTTP OAuth MCP server', () => {
     const limit = response.headers.get('ratelimit-limit');
     assert.ok(limit);
     assert.equal(Number(limit) <= 100, true);
+  });
+
+  it('answers 500 when the login callback fails unexpectedly', async () => {
+    const failure = mock.method(McpOAuthProvider.prototype, 'handleAuthCallback', async () => {
+      throw new Error('internal detail');
+    });
+    try {
+      const response = await fetch(`${origin}/authorize/callback`, {
+        method: 'POST',
+        body: new URLSearchParams({ pending_id: 'pending', secret: SECRET }),
+        signal: AbortSignal.timeout(5000),
+      });
+      assert.equal(response.status, 500);
+      assert.equal(await response.text(), 'Internal server error');
+    } finally {
+      failure.mock.restore();
+    }
   });
 
   it('reflects CORS Origin without credentials', async () => {

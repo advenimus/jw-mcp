@@ -70,6 +70,10 @@ function allowedHosts(url) {
   return hosts;
 }
 
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value !== '';
+}
+
 function requestHost(req) {
   const host = req.headers.host;
   if (Array.isArray(host)) {
@@ -228,11 +232,19 @@ function mountOAuth(app, { oauthProvider, issuerUrl, mcpUrl }) {
 
   app.post('/authorize/callback', loginLimiter, async (req, res) => {
     const { pending_id: pendingId, secret } = req.body;
-    if (!pendingId || !secret) {
+    if (!isNonEmptyString(pendingId) || !isNonEmptyString(secret)) {
       res.status(400).send('Missing required fields');
       return;
     }
-    await oauthProvider.handleAuthCallback(pendingId, secret, res);
+    // Express 4 does not catch async handler errors, and an unhandled one ends the process.
+    try {
+      await oauthProvider.handleAuthCallback(pendingId, secret, res);
+    } catch (error) {
+      console.error(`Auth callback failed: ${error.message}`);
+      if (!res.headersSent) {
+        res.status(500).send('Internal server error');
+      }
+    }
   });
 
   return withScopeChallenge(requireBearerAuth({
