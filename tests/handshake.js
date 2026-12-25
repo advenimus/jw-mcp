@@ -16,12 +16,8 @@ async function readJson(response) {
   }
 }
 
-export async function completeOAuthHandshake(origin, secret) {
-  const mcpUrl = `${origin}/mcp`;
-  const redirectUri = `${origin}/oauth/callback`;
-  const pkce = createPkce();
-
-  const registerResponse = await fetch(`${origin}/register`, {
+async function registerClient(origin, redirectUri) {
+  const response = await fetch(`${origin}/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -32,10 +28,22 @@ export async function completeOAuthHandshake(origin, secret) {
       response_types: ['code'],
     }),
   });
-  if (!registerResponse.ok) {
-    throw new Error(`DCR failed: ${registerResponse.status} ${await registerResponse.text()}`);
+  if (!response.ok) {
+    throw new Error(`DCR failed: ${response.status} ${await response.text()}`);
   }
-  const client = await readJson(registerResponse);
+  return readJson(response);
+}
+
+// Pass clientId to sign in with a client metadata document instead of registering.
+export async function completeOAuthHandshake(origin, secret, {
+  clientId,
+  redirectUri = `${origin}/oauth/callback`,
+} = {}) {
+  const mcpUrl = `${origin}/mcp`;
+  const pkce = createPkce();
+  const client = clientId
+    ? { client_id: clientId }
+    : await registerClient(origin, redirectUri);
 
   const authorizeUrl = new URL('/authorize', origin);
   authorizeUrl.searchParams.set('response_type', 'code');
