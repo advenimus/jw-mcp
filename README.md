@@ -224,7 +224,7 @@ npm run start:http # HTTP mode (testing)
 npm test           # OAuth + HTTP connector tests
 ```
 
-Built with Node.js, MCP SDK, node-fetch, and cheerio.
+Built with Node.js, MCP SDK, and cheerio.
 
 ## License
 
